@@ -1383,8 +1383,12 @@ this.simulation = d3
             event.stopPropagation();
             event.preventDefault();
 
-            const subCount = Array.isArray(clickedNode.subdomains) ? clickedNode.subdomains.length : 0;
+            if (this.state.detailRootId === clickedNode.id) {
+                this.exitSubdomainMode();
+                return;
+            }
 
+            const subCount = Array.isArray(clickedNode.subdomains) ? clickedNode.subdomains.length : 0;
             if (subCount > 0) {
                 this.tooltip.style("opacity", 0);
                 this.enterDetailView(clickedNode.id);
