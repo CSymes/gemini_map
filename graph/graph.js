@@ -573,6 +573,7 @@ class GraphVisualization {
                 subcategoryFilter: "",
                 searchQuery: "",
                 hideEmptyNodes: true,
+                graphDistanceMultiplier: 1,
             },
         };
 
@@ -582,6 +583,8 @@ class GraphVisualization {
             labelMinOutgoing: null,
             nodeMinOutgoing: null,
             nodeMinSize: null,
+            graphDistance: null,
+            graphDistanceValue: null,
             languageFilter: null,
             categoryFilter: null,
             subcategoryFilter: null,
@@ -644,6 +647,8 @@ class GraphVisualization {
         this.controls.labelMinOutgoing = document.getElementById("labelMinOutgoing");
         this.controls.nodeMinOutgoing = document.getElementById("nodeMinOutgoing");
         this.controls.nodeMinSize = document.getElementById("nodeMinSize");
+        this.controls.graphDistance = document.getElementById("graphDistance");
+        this.controls.graphDistanceValue = document.getElementById("graphDistanceValue");
         this.controls.languageFilter = document.getElementById("languageFilter");
         this.controls.categoryFilter = document.getElementById("categoryFilter");
         this.controls.subcategoryFilter = document.getElementById("subcategoryFilter");
@@ -653,6 +658,15 @@ class GraphVisualization {
         this.controls.subdomainTitle = document.getElementById("subdomainTitle");
         this.controls.subdomainClose = document.getElementById("subdomainClose");
         this.controls.highlightSubdomainNodes = document.getElementById("highlightSubdomainNodes");
+
+        const initialGraphDistance = Number(this.controls.graphDistance?.value);
+        if (Number.isFinite(initialGraphDistance)) {
+            this.state.settings.graphDistanceMultiplier = initialGraphDistance;
+            if (this.controls.graphDistanceValue) {
+                this.controls.graphDistanceValue.value = `${initialGraphDistance.toFixed(1)}×`;
+                this.controls.graphDistanceValue.textContent = this.controls.graphDistanceValue.value;
+            }
+        }
 
         this.controls.subdomainClose?.addEventListener("click", () => {
             this.exitSubdomainMode();
@@ -682,6 +696,20 @@ class GraphVisualization {
         this.controls.nodeMinSize?.addEventListener("change", () => {
             this.state.settings.nodeMinSize = this.toInt(this.controls.nodeMinSize.value, 1);
             this.applyFiltersAndRender();
+        });
+
+        this.controls.graphDistance?.addEventListener("input", () => {
+            const multiplier = Number(this.controls.graphDistance.value);
+            this.state.settings.graphDistanceMultiplier = Number.isFinite(multiplier) ? multiplier : 1;
+            if (this.controls.graphDistanceValue) {
+                this.controls.graphDistanceValue.value = `${this.state.settings.graphDistanceMultiplier.toFixed(1)}×`;
+                this.controls.graphDistanceValue.textContent = this.controls.graphDistanceValue.value;
+            }
+            const linkForce = this.simulation?.force("link");
+            if (linkForce) {
+                linkForce.distance(linkForce.distance());
+                this.simulation.alpha(0.35).restart();
+            }
         });
 
         const updateFilters = () => {
@@ -1239,12 +1267,13 @@ this.simulation = d3
             .forceLink(this.visibleLinks)
             .id((d) => d.id)
             .distance((d) => {
+                const distanceMultiplier = this.state.settings.graphDistanceMultiplier;
                 if (isDetail) {
-                    return d.source.id === this.state.detailRootId || d.target.id === this.state.detailRootId
+                    return (d.source.id === this.state.detailRootId || d.target.id === this.state.detailRootId
                         ? linkDistance
-                        : linkDistance * 1.5;
+                        : linkDistance * 1.5) * distanceMultiplier;
                 }
-                return 50 + this.radiusScale(d.source.size);
+                return (50 + this.radiusScale(d.source.size)) * distanceMultiplier;
             })
             .strength((d) => {
                 if (isDetail) {
