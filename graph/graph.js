@@ -549,6 +549,7 @@ class GraphVisualization {
 
         this.highlightedNodeId = null;
         this.focusedNodeId = null;
+        this.draggedNodeId = null;
         this.simulation = null;
 
         this.linkSelection = null;
@@ -1216,6 +1217,7 @@ createScales() {
 
         this.render();
         this.createSimulation();
+        this.nodeSelection.call(this.drag(this.simulation));
         this.attachTickHandler();
 
         if (previouslyHighlightedId) {
@@ -1276,6 +1278,9 @@ this.simulation = d3
                 return (50 + this.radiusScale(d.source.size)) * distanceMultiplier;
             })
             .strength((d) => {
+                if (this.draggedNodeId === d.source.id || this.draggedNodeId === d.target.id) {
+                    return 3.0;
+                }
                 if (isDetail) {
                     return d.source.id === this.state.detailRootId || d.target.id === this.state.detailRootId
                         ? 1
@@ -1595,6 +1600,14 @@ this.simulation = d3
     }
 
     /**
+     * Recalculates link strengths after the active dragged node changes.
+     */
+    refreshLinkStrengths() {
+        const linkForce = this.simulation?.force("link");
+        if (linkForce) linkForce.strength(linkForce.strength());
+    }
+
+    /**
      * Creates a D3 drag behavior for force-simulated nodes.
      *
      * @param {d3.Simulation} simulation - Active force simulation.
@@ -1604,6 +1617,8 @@ this.simulation = d3
         return d3
             .drag()
             .on("start", (event, d) => {
+                this.draggedNodeId = d.id;
+                this.refreshLinkStrengths();
                 if (!event.active) simulation.alphaTarget(0.3).restart();
                 d.fx = d.x;
                 d.fy = d.y;
@@ -1613,6 +1628,8 @@ this.simulation = d3
                 d.fy = event.y;
             })
             .on("end", (event, d) => {
+                this.draggedNodeId = null;
+                this.refreshLinkStrengths();
                 if (!event.active) simulation.alphaTarget(0);
                 d.fx = null;
                 d.fy = null;
